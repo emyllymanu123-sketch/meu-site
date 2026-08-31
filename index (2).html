@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fila — Central de Chamados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12151A;
+    --surface: #181C24;
+    --surface-2: #1F2430;
+    --border: #2A3040;
+    --text: #E7E9EC;
+    --muted: #8B93A1;
+    --faint: #565E6E;
+    --amber: #E8A33D;
+    --amber-dim: #6b551f;
+    --red: #EB5757;
+    --red-dim: #4a2222;
+    --blue: #56A8E0;
+    --blue-dim: #1f3446;
+    --green: #6FCF97;
+    --green-dim: #223a2c;
+    --grey: #8B93A1;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height:100vh;
+  }
+  ::selection{ background: var(--amber); color:#12151A; }
+
+  .mono{ font-family:'JetBrains Mono', monospace; }
+
+  /* ---------- Top bar ---------- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding: 22px 32px 18px;
+    border-bottom: 1px solid var(--border);
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .brand{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+  }
+  .brand .dot{
+    width:9px;height:9px;border-radius:50%;
+    background: var(--green);
+    box-shadow: 0 0 0 3px var(--green-dim);
+    position:relative;
+    top:-2px;
+  }
+  .brand h1{
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin:0;
+  }
+  .brand span{
+    color: var(--faint);
+    font-size: 13px;
+    font-family:'JetBrains Mono', monospace;
+  }
+  .metrics{
+    display:flex;
+    gap: 28px;
+    flex-wrap: wrap;
+  }
+  .metric{ text-align:right; }
+  .metric b{
+    display:block;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    line-height:1.1;
+  }
+  .metric small{
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+  .metric.m-open b{ color: var(--red); }
+  .metric.m-prog b{ color: var(--blue); }
+  .metric.m-resolved b{ color: var(--green); }
+  .metric.m-sla b{ color: var(--amber); }
+
+  /* ---------- Layout ---------- */
+  .layout{
+    display:grid;
+    grid-template-columns: 220px 1fr;
+    min-height: calc(100vh - 76px);
+  }
+  aside{
+    border-right: 1px solid var(--border);
+    padding: 22px 16px;
+  }
+  aside h2{
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--faint);
+    margin: 0 0 10px 4px;
+    font-weight: 600;
+  }
+  .filter-group{ margin-bottom: 26px; }
+  .filter-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    background:none;
+    border:none;
+    color: var(--muted);
+    font-family:'Space Grotesk',sans-serif;
+    font-size: 13.5px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    cursor:pointer;
+    text-align:left;
+  }
+  .filter-btn:hover{ background: var(--surface-2); color: var(--text); }
+  .filter-btn.active{ background: var(--surface-2); color: var(--text); font-weight:600; }
+  .filter-btn .n{ font-family:'JetBrains Mono',monospace; color: var(--faint); font-size:12px; }
+  .filter-btn.active .n{ color: var(--amber); }
+
+  .new-ticket-btn{
+    width:100%;
+    margin-top: 4px;
+    background: var(--amber);
+    color: #1a1305;
+    border: none;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight: 700;
+    font-size: 13.5px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .new-ticket-btn:hover{ filter: brightness(1.08); }
+
+  main{ padding: 22px 28px 60px; }
+
+  .toolbar{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .search{
+    flex:1;
+    min-width: 200px;
+    position:relative;
+  }
+  .search input{
+    width:100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 12px 9px 32px;
+    border-radius: 7px;
+    font-family:'Space Grotesk',sans-serif;
+    font-size: 13.5px;
+  }
+  .search input:focus{ outline: 2px solid var(--amber); outline-offset: -1px; }
+  .search svg{
+    position:absolute; left:10px; top:50%; transform:translateY(-50%);
+    width:14px; height:14px; color: var(--faint);
+  }
+  select{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 10px;
+    border-radius: 7px;
+    font-family:'Space Grotesk',sans-serif;
+    font-size: 13.5px;
+    cursor:pointer;
+  }
+  select:focus, .filter-btn:focus-visible, .new-ticket-btn:focus-visible, button:focus-visible{
+    outline: 2px solid var(--amber); outline-offset: 1px;
+  }
+
+  table{ width:100%; border-collapse: collapse; }
+  thead th{
+    text-align:left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--faint);
+    font-weight:600;
+    padding: 0 12px 10px;
+    border-bottom: 1px solid var(--border);
+    cursor:pointer;
+    user-select:none;
+    white-space:nowrap;
+  }
+  thead th:hover{ color: var(--muted); }
+  tbody tr{
+    border-bottom: 1px solid var(--border);
+    cursor:pointer;
+  }
+  tbody tr:hover{ background: var(--surface); }
+  tbody td{
+    padding: 13px 12px;
+    font-size: 13.5px;
+    vertical-align: middle;
+  }
+  td.id{ font-family:'JetBrains Mono',monospace; color: var(--faint); font-size:12.5px; }
+  td.title{ max-width: 320px; }
+  td.title .t{ color: var(--text); font-weight:500; }
+  td.title .req{ color: var(--faint); font-size:12px; margin-top:2px; }
+  td.age{ font-family:'JetBrains Mono',monospace; color: var(--muted); font-size:12.5px; }
+
+  .badge{
+    display:inline-block;
+    padding: 3px 9px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-family:'JetBrains Mono',monospace;
+    white-space:nowrap;
+  }
+  .pri-critica{ background: var(--red-dim); color: #ff9d9d; }
+  .pri-alta{ background: var(--red-dim); color: var(--red); }
+  .pri-media{ background: var(--amber-dim); color: var(--amber); }
+  .pri-baixa{ background: #232838; color: var(--grey); }
+
+  .status-dot{
+    display:inline-flex; align-items:center; gap:7px;
+    font-size:13px;
+  }
+  .status-dot i{
+    width:7px;height:7px;border-radius:50%;
+    display:inline-block;
+  }
+  .st-aberto i{ background: var(--red); }
+  .st-andamento i{ background: var(--blue); }
+  .st-aguardando i{ background: var(--amber); }
+  .st-resolvido i{ background: var(--green); }
+  .st-fechado i{ background: var(--faint); }
+  .st-aberto{ color: #f0a3a3; }
+  .st-andamento{ color: var(--blue); }
+  .st-aguardando{ color: var(--amber); }
+  .st-resolvido{ color: var(--green); }
+  .st-fechado{ color: var(--faint); }
+
+  .empty{
+    text-align:center;
+    padding: 60px 20px;
+    color: var(--faint);
+  }
+  .empty svg{ width:34px; height:34px; margin-bottom:12px; opacity:0.5; }
+
+  /* ---------- Modal ---------- */
+  .overlay{
+    position: fixed; inset:0;
+    background: rgba(8,10,14,0.7);
+    display:none;
+    align-items:flex-start;
+    justify-content:center;
+    padding: 60px 20px;
+    z-index: 50;
+    overflow-y:auto;
+  }
+  .overlay.show{ display:flex; }
+  .modal{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: 100%;
+    max-width: 560px;
+    padding: 26px 26px 24px;
+  }
+  .modal-head{
+    display:flex; justify-content:space-between; align-items:flex-start;
+    margin-bottom: 18px;
+  }
+  .modal-head h3{ margin:0 0 4px; font-size:17px; }
+  .modal-head .sub{ color: var(--faint); font-family:'JetBrains Mono',monospace; font-size:12px; }
+  .close-btn{
+    background:none; border:none; color: var(--faint); cursor:pointer;
+    font-size: 20px; line-height:1; padding:4px;
+  }
+  .close-btn:hover{ color: var(--text); }
+  .field{ margin-bottom: 14px; }
+  .field label{
+    display:block; font-size: 11.5px; text-transform:uppercase; letter-spacing:0.04em;
+    color: var(--faint); margin-bottom: 6px; font-weight:600;
+  }
+  .field input, .field select, .field textarea{
+    width:100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 11px;
+    border-radius: 6px;
+    font-family:'Space Grotesk',sans-serif;
+    font-size: 13.5px;
+  }
+  .field textarea{ resize: vertical; min-height: 70px; font-family: inherit; }
+  .field-row{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  .modal-desc{
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.6;
+    background: var(--surface-2);
+    border-radius: 7px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .modal-meta{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 18px; }
+  .submit-btn{
+    background: var(--amber);
+    color: #1a1305;
+    border:none;
+    font-weight:700;
+    font-family:'Space Grotesk',sans-serif;
+    padding: 10px 16px;
+    border-radius: 7px;
+    cursor:pointer;
+    font-size: 13.5px;
+  }
+  .submit-btn:hover{ filter:brightness(1.08); }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top: 4px; }
+  .ghost-btn{
+    background:none; border: 1px solid var(--border); color: var(--muted);
+    padding: 10px 16px; border-radius:7px; cursor:pointer;
+    font-family:'Space Grotesk',sans-serif; font-size:13.5px;
+  }
+  .ghost-btn:hover{ color: var(--text); border-color: var(--faint); }
+
+  footer{
+    text-align:center;
+    color: var(--faint);
+    font-size: 12px;
+    padding: 30px 20px 10px;
+    font-family:'JetBrains Mono',monospace;
+  }
+  footer a{ color: var(--muted); }
+
+  @media (max-width: 760px){
+    .layout{ grid-template-columns: 1fr; }
+    aside{ border-right:none; border-bottom:1px solid var(--border); }
+    .filter-group{ margin-bottom:16px; }
+    table thead{ display:none; }
+    tbody tr{ display:block; padding: 10px 0; }
+    tbody td{ display:flex; justify-content:space-between; padding: 6px 4px; }
+    tbody td::before{ content: attr(data-label); color:var(--faint); font-size:11px; }
+    td.title{ max-width:none; flex-direction:column; align-items:flex-start; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="dot"></span>
+    <h1>Fila</h1>
+    <span>central de chamados · TI</span>
+  </div>
+  <div class="metrics">
+    <div class="metric m-open"><b id="m-open">–</b><small>abertos</small></div>
+    <div class="metric m-prog"><b id="m-prog">–</b><small>em andamento</small></div>
+    <div class="metric m-resolved"><b id="m-resolved">–</b><small>resolvidos (7d)</small></div>
+    <div class="metric m-sla"><b id="m-sla">–</b><small>tempo médio</small></div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="filter-group">
+      <h2>Status</h2>
+      <div id="status-filters"></div>
+    </div>
+    <div class="filter-group">
+      <h2>Categoria</h2>
+      <div id="category-filters"></div>
+    </div>
+    <button class="new-ticket-btn" id="open-new">+ Novo chamado</button>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="search-input" placeholder="Buscar por título, solicitante ou ID...">
+      </div>
+      <select id="sort-select">
+        <option value="age-desc">Mais antigos primeiro</option>
+        <option value="age-asc">Mais recentes primeiro</option>
+        <option value="priority">Prioridade</option>
+      </select>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:90px">ID</th>
+          <th>Chamado</th>
+          <th style="width:120px">Categoria</th>
+          <th style="width:100px">Prioridade</th>
+          <th style="width:140px">Status</th>
+          <th style="width:90px">Aberto há</th>
+        </tr>
+      </thead>
+      <tbody id="ticket-body"></tbody>
+    </table>
+    <div class="empty" id="empty-state" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12h6M9 16h6M9 8h6M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>
+      <div>Nenhum chamado encontrado com esses filtros.</div>
+    </div>
+  </main>
+</div>
+
+<footer>painel de demonstração · dados fictícios · feito para portfólio</footer>
+
+<!-- Detail modal -->
+<div class="overlay" id="detail-overlay">
+  <div class="modal" id="detail-modal"></div>
+</div>
+
+<!-- New ticket modal -->
+<div class="overlay" id="new-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3>Abrir novo chamado</h3>
+        <div class="sub">preencha os dados abaixo</div>
+      </div>
+      <button class="close-btn" id="close-new">✕</button>
+    </div>
+    <form id="new-form">
+      <div class="field">
+        <label for="f-title">Título</label>
+        <input id="f-title" required placeholder="Ex: Impressora do 3º andar não liga">
+      </div>
+      <div class="field">
+        <label for="f-desc">Descrição</label>
+        <textarea id="f-desc" placeholder="Detalhe o problema..."></textarea>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f-requester">Solicitante</label>
+          <input id="f-requester" required placeholder="Nome">
+        </div>
+        <div class="field">
+          <label for="f-category">Categoria</label>
+          <select id="f-category">
+            <option>Hardware</option>
+            <option>Software</option>
+            <option>Rede</option>
+            <option>Acesso e senha</option>
+            <option>Impressora</option>
+            <option>E-mail</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f-priority">Prioridade</label>
+          <select id="f-priority">
+            <option value="baixa">Baixa</option>
+            <option value="media" selected>Média</option>
+            <option value="alta">Alta</option>
+            <option value="critica">Crítica</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-status">Status inicial</label>
+          <select id="f-status">
+            <option value="aberto" selected>Aberto</option>
+            <option value="andamento">Em andamento</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="cancel-new">Cancelar</button>
+        <button type="submit" class="submit-btn">Abrir chamado</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  const CATS = ["Hardware","Software","Rede","Acesso e senha","Impressora","E-mail"];
+  const PRIORITIES = { critica:"Crítica", alta:"Alta", media:"Média", baixa:"Baixa" };
+  const STATUSES = { aberto:"Aberto", andamento:"Em andamento", aguardando:"Aguardando", resolvido:"Resolvido", fechado:"Fechado" };
+
+  const NAMES = ["Carla Menezes","Bruno Alves","Fernanda Lima","Diego Souza","Patrícia Nunes","Rafael Costa","Juliana Prado","Marcelo Dias","Aline Ferreira","Thiago Rocha","Camila Duarte","Eduardo Martins","Vanessa Cruz","Felipe Barros","Renata Gomes"];
+
+  const TEMPLATES = [
+    ["Impressora do 3º andar não liga", "Impressora", "A impressora da ala financeira não responde ao ligar. Luz de energia não acende mesmo com o cabo conectado."],
+    ["Notebook não reconhece o monitor externo", "Hardware", "Ao conectar o cabo HDMI, a tela externa fica preta. Já testei outro cabo e outra porta."],
+    ["Acesso negado à pasta compartilhada", "Acesso e senha", "Recebo 'acesso negado' ao tentar abrir a pasta \\\\servidor\\financeiro desde ontem."],
+    ["Sistema de vendas travando ao gerar relatório", "Software", "O sistema fecha sozinho sempre que tento exportar o relatório mensal em PDF."],
+    ["Wi-Fi instável na sala de reuniões", "Rede", "A conexão cai a cada poucos minutos durante as videochamadas na sala 2."],
+    ["Esqueci a senha do e-mail corporativo", "E-mail", "Não consigo mais acessar minha conta de e-mail, preciso de um reset de senha."],
+    ["Tela azul recorrente no computador", "Hardware", "O computador reinicia sozinho com tela azul várias vezes ao dia."],
+    ["Solicito instalação do pacote de design", "Software", "Preciso do Adobe Creative Cloud instalado para iniciar um projeto novo."],
+    ["VPN não conecta em home office", "Rede", "A VPN fica carregando e nunca conecta quando trabalho de casa."],
+    ["Caixa de e-mail cheia, não recebo mensagens", "E-mail", "Estou recebendo aviso de caixa cheia e clientes não conseguem me enviar e-mail."],
+    ["Mouse sem fio parou de funcionar", "Hardware", "Troquei a pilha e ainda assim o cursor não se move."],
+    ["Novo funcionário sem acesso ao sistema", "Acesso e senha", "Colaborador começou hoje e ainda não tem login liberado no sistema interno."],
+    ["Impressora imprimindo com falhas", "Impressora", "As impressões estão saindo com listras e partes borradas."],
+    ["Erro ao abrir planilha compartilhada", "Software", "A planilha do orçamento anual abre com erro de permissão para dois usuários."],
+    ["Rede lenta no setor de produção", "Rede", "A internet está extremamente lenta desde o início da manhã em todo o setor."],
+    ["Solicito segundo monitor", "Hardware", "Gostaria de um monitor adicional para otimizar o fluxo de trabalho."],
+    ["Conta bloqueada após tentativas de login", "Acesso e senha", "Errei a senha algumas vezes e agora minha conta está bloqueada."],
+    ["Toner da impressora acabou", "Impressora", "A impressora do RH está pedindo troca de toner com urgência."],
+    ["Outlook não sincroniza com o celular", "E-mail", "Configurei o e-mail no celular mas os e-mails não chegam em tempo real."],
+    ["Atualização do sistema quebrou integração", "Software", "Depois da última atualização, a integração com o financeiro parou de funcionar."]
+  ];
+
+  function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function pick(arr){ return arr[randInt(0,arr.length-1)]; }
+
+  function genTickets(n){
+    const list = [];
+    const priKeys = Object.keys(PRIORITIES);
+    for(let i=0;i<n;i++){
+      const tpl = TEMPLATES[i % TEMPLATES.length];
+      const ageHours = randInt(1, 340);
+      let status;
+      if(ageHours < 6) status = pick(["aberto","aberto","andamento"]);
+      else if(ageHours < 48) status = pick(["aberto","andamento","aguardando"]);
+      else if(ageHours < 150) status = pick(["andamento","aguardando","resolvido"]);
+      else status = pick(["resolvido","resolvido","fechado"]);
+
+      let priority;
+      if(tpl[1]==="Rede" || tpl[1]==="Acesso e senha") priority = pick(["alta","critica","media"]);
+      else priority = pick(priKeys);
+
+      list.push({
+        id: "TI-" + String(1042 + i).padStart(4,"0"),
+        title: tpl[0],
+        category: tpl[1],
+        description: tpl[2],
+        requester: pick(NAMES),
+        priority: priority,
+        status: status,
+        ageHours: ageHours
+      });
+    }
+    return list.sort((a,b)=> a.ageHours - b.ageHours);
+  }
+
+  let tickets = genTickets(20);
+  let activeStatus = "all";
+  let activeCategory = "all";
+
+  function fmtAge(h){
+    if(h < 24) return h + "h";
+    const d = Math.floor(h/24);
+    return d + "d";
+  }
+
+  function statusCounts(){
+    const counts = { all: tickets.length };
+    Object.keys(STATUSES).forEach(k => counts[k] = 0);
+    tickets.forEach(t => counts[t.status]++);
+    return counts;
+  }
+  function categoryCounts(){
+    const counts = { all: tickets.length };
+    CATS.forEach(c => counts[c] = 0);
+    tickets.forEach(t => counts[t.category]++);
+    return counts;
+  }
+
+  function renderFilters(){
+    const sc = statusCounts();
+    const statusHtml = ['all'].concat(Object.keys(STATUSES)).map(key=>{
+      const label = key === 'all' ? 'Todos' : STATUSES[key];
+      const active = activeStatus === key ? 'active' : '';
+      return `<button class="filter-btn ${active}" data-status="${key}"><span>${label}</span><span class="n mono">${sc[key]}</span></button>`;
+    }).join("");
+    document.getElementById("status-filters").innerHTML = statusHtml;
+
+    const cc = categoryCounts();
+    const catHtml = ['all'].concat(CATS).map(key=>{
+      const label = key === 'all' ? 'Todas' : key;
+      const active = activeCategory === key ? 'active' : '';
+      return `<button class="filter-btn ${active}" data-category="${key}"><span>${label}</span><span class="n mono">${cc[key]}</span></button>`;
+    }).join("");
+    document.getElementById("category-filters").innerHTML = catHtml;
+
+    document.querySelectorAll("[data-status]").forEach(b=>{
+      b.addEventListener("click", ()=>{ activeStatus = b.dataset.status; renderFilters(); renderTable(); });
+    });
+    document.querySelectorAll("[data-category]").forEach(b=>{
+      b.addEventListener("click", ()=>{ activeCategory = b.dataset.category; renderFilters(); renderTable(); });
+    });
+  }
+
+  function renderMetrics(){
+    const open = tickets.filter(t=>t.status==="aberto").length;
+    const prog = tickets.filter(t=>t.status==="andamento").length;
+    const resolved = tickets.filter(t=> (t.status==="resolvido"||t.status==="fechado") && t.ageHours <= 168).length;
+    const closedAges = tickets.filter(t=> t.status==="resolvido"||t.status==="fechado").map(t=>t.ageHours);
+    const avg = closedAges.length ? Math.round(closedAges.reduce((a,b)=>a+b,0)/closedAges.length) : 0;
+    document.getElementById("m-open").textContent = open;
+    document.getElementById("m-prog").textContent = prog;
+    document.getElementById("m-resolved").textContent = resolved;
+    document.getElementById("m-sla").textContent = avg ? fmtAge(avg) : "–";
+  }
+
+  function priorityRank(p){ return {critica:0, alta:1, media:2, baixa:3}[p]; }
+
+  function getFiltered(){
+    const term = document.getElementById("search-input").value.trim().toLowerCase();
+    const sort = document.getElementById("sort-select").value;
+    let list = tickets.filter(t=>{
+      if(activeStatus !== "all" && t.status !== activeStatus) return false;
+      if(activeCategory !== "all" && t.category !== activeCategory) return false;
+      if(term){
+        const hay = (t.id + " " + t.title + " " + t.requester).toLowerCase();
+        if(!hay.includes(term)) return false;
+      }
+      return true;
+    });
+    if(sort === "age-desc") list.sort((a,b)=> b.ageHours - a.ageHours);
+    else if(sort === "age-asc") list.sort((a,b)=> a.ageHours - b.ageHours);
+    else if(sort === "priority") list.sort((a,b)=> priorityRank(a.priority) - priorityRank(b.priority));
+    return list;
+  }
+
+  function renderTable(){
+    const list = getFiltered();
+    const body = document.getElementById("ticket-body");
+    const empty = document.getElementById("empty-state");
+    if(list.length === 0){
+      body.innerHTML = "";
+      empty.style.display = "block";
+      return;
+    }
+    empty.style.display = "none";
+    body.innerHTML = list.map(t=>`
+      <tr data-id="${t.id}">
+        <td class="id" data-label="ID">${t.id}</td>
+        <td class="title" data-label="Chamado">
+          <div class="t">${t.title}</div>
+          <div class="req">${t.requester}</div>
+        </td>
+        <td data-label="Categoria">${t.category}</td>
+        <td data-label="Prioridade"><span class="badge pri-${t.priority}">${PRIORITIES[t.priority]}</span></td>
+        <td data-label="Status"><span class="status-dot st-${t.status}"><i></i>${STATUSES[t.status]}</span></td>
+        <td class="age" data-label="Aberto há">${fmtAge(t.ageHours)}</td>
+      </tr>
+    `).join("");
+
+    document.querySelectorAll("#ticket-body tr").forEach(row=>{
+      row.addEventListener("click", ()=> openDetail(row.dataset.id));
+    });
+  }
+
+  function openDetail(id){
+    const t = tickets.find(x=>x.id===id);
+    if(!t) return;
+    const modal = document.getElementById("detail-modal");
+    modal.innerHTML = `
+      <div class="modal-head">
+        <div>
+          <h3>${t.title}</h3>
+          <div class="sub">${t.id} · aberto por ${t.requester} · há ${fmtAge(t.ageHours)}</div>
+        </div>
+        <button class="close-btn" id="close-detail">✕</button>
+      </div>
+      <div class="modal-meta">
+        <span class="badge pri-${t.priority}">${PRIORITIES[t.priority]}</span>
+        <span class="status-dot st-${t.status}"><i></i>${STATUSES[t.status]}</span>
+        <span class="badge" style="background:#232838;color:var(--muted)">${t.category}</span>
+      </div>
+      <div class="modal-desc">${t.description}</div>
+      <div class="field">
+        <label for="detail-status">Alterar status</label>
+        <select id="detail-status">
+          ${Object.keys(STATUSES).map(k=>`<option value="${k}" ${k===t.status?'selected':''}>${STATUSES[k]}</option>`).join("")}
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="ghost-btn" id="close-detail-2">Fechar</button>
+        <button class="submit-btn" id="save-status">Salvar</button>
+      </div>
+    `;
+    document.getElementById("detail-overlay").classList.add("show");
+    document.getElementById("close-detail").addEventListener("click", closeDetail);
+    document.getElementById("close-detail-2").addEventListener("click", closeDetail);
+    document.getElementById("save-status").addEventListener("click", ()=>{
+      t.status = document.getElementById("detail-status").value;
+      closeDetail();
+      renderFilters(); renderMetrics(); renderTable();
+    });
+  }
+  function closeDetail(){ document.getElementById("detail-overlay").classList.remove("show"); }
+  document.getElementById("detail-overlay").addEventListener("click", (e)=>{
+    if(e.target.id === "detail-overlay") closeDetail();
+  });
+
+  // New ticket modal
+  const newOverlay = document.getElementById("new-overlay");
+  document.getElementById("open-new").addEventListener("click", ()=> newOverlay.classList.add("show"));
+  document.getElementById("close-new").addEventListener("click", ()=> newOverlay.classList.remove("show"));
+  document.getElementById("cancel-new").addEventListener("click", ()=> newOverlay.classList.remove("show"));
+  newOverlay.addEventListener("click", (e)=>{ if(e.target.id === "new-overlay") newOverlay.classList.remove("show"); });
+
+  document.getElementById("new-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    const nextNum = 1042 + tickets.length;
+    tickets.unshift({
+      id: "TI-" + String(nextNum).padStart(4,"0"),
+      title: document.getElementById("f-title").value || "Chamado sem título",
+      category: document.getElementById("f-category").value,
+      description: document.getElementById("f-desc").value || "Sem descrição fornecida.",
+      requester: document.getElementById("f-requester").value || "Anônimo",
+      priority: document.getElementById("f-priority").value,
+      status: document.getElementById("f-status").value,
+      ageHours: 0
+    });
+    this.reset();
+    newOverlay.classList.remove("show");
+    activeStatus = "all"; activeCategory = "all";
+    renderFilters(); renderMetrics(); renderTable();
+  });
+
+  document.getElementById("search-input").addEventListener("input", renderTable);
+  document.getElementById("sort-select").addEventListener("change", renderTable);
+
+  renderFilters();
+  renderMetrics();
+  renderTable();
+})();
+</script>
+</body>
+</html>
